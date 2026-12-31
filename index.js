@@ -7,6 +7,9 @@ let { globSync } = require('tinyglobby')
 
 let MIXINS_GLOB = '*.{js,cjs,mjs,json,css,sss,pcss}'
 
+// Nested mixins need single-arg in their parameters to split arguments
+let MIXIN_AT_RULES = new Set(['add-mixin', 'define-mixin', 'mixin'])
+
 function addMixin(helpers, mixins, rule, file) {
   let name = rule.params.split(/\s/, 1)[0]
   let other = rule.params.slice(name.length).trim()
@@ -123,6 +126,13 @@ function insertObject(rule, obj, singeArgumentsMap) {
   rule.parent.insertBefore(rule, root)
 }
 
+function replaceSingleArguments(string, singleArgumentsMap) {
+  for (let [key, value] of singleArgumentsMap) {
+    string = string.replaceAll(key, () => value)
+  }
+  return string
+}
+
 function unwrapSingleArguments(rules, singleArgumentsMap) {
   if (singleArgumentsMap.size <= 0) {
     return
@@ -131,13 +141,21 @@ function unwrapSingleArguments(rules, singleArgumentsMap) {
   for (let rule of rules) {
     if (rule.type === 'decl') {
       if (rule.value.includes('single-arg')) {
-        let newValue = rule.value
-        for (let [key, value] of singleArgumentsMap) {
-          newValue = newValue.replace(key, value)
-        }
-        rule.value = newValue
+        rule.value = replaceSingleArguments(rule.value, singleArgumentsMap)
       }
-    } else if (rule.nodes) {
+    } else if (rule.type === 'rule') {
+      if (rule.selector.includes('single-arg')) {
+        rule.selector = replaceSingleArguments(
+          rule.selector,
+          singleArgumentsMap
+        )
+      }
+    } else if (rule.type === 'atrule' && !MIXIN_AT_RULES.has(rule.name)) {
+      if (rule.params.includes('single-arg')) {
+        rule.params = replaceSingleArguments(rule.params, singleArgumentsMap)
+      }
+    }
+    if (rule.nodes) {
       unwrapSingleArguments(rule.nodes, singleArgumentsMap)
     }
   }
