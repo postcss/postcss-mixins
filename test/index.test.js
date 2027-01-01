@@ -520,6 +520,52 @@ test('handles single-arg in object mixin at-rules', async () => {
   )
 })
 
+test('replaces every use of single-arg in a declaration', async () => {
+  await run(
+    '@define-mixin a $x { a: b($x), c($x) } @mixin a single-arg(1, 2);',
+    'a: b(1, 2), c(1, 2);'
+  )
+})
+
+test('handles single-arg in selectors', async () => {
+  await run(
+    '@define-mixin a $x { $x { a: 1 } .c:is($x) { a: 1 } } ' +
+      '@mixin a single-arg(.a, .b);',
+    '.a, .b { a: 1 }\n.c:is(.a, .b) { a: 1 }'
+  )
+})
+
+test('handles single-arg in at-rule parameters', async () => {
+  await run(
+    '@define-mixin a $x { @media $x { .a { a: 1 } } } ' +
+      '@mixin a single-arg(screen, print);',
+    '@media screen, print { .a { a: 1 } }'
+  )
+})
+
+test('passes single-arg to the mixin nested in at-rule', async () => {
+  await run(
+    '@define-mixin a $x, $y { a: $x; b: $y } ' +
+      '@define-mixin b $x { @media $x { @mixin a $x, 3; } } ' +
+      '@mixin b single-arg(1, 2);',
+    '@media 1, 2 { a: 1, 2; b: 3; }'
+  )
+})
+
+test('handles single-arg in object mixin selectors and parameters', async () => {
+  await run(
+    '@mixin a single-arg(.a, .b), single-arg(screen, print);',
+    '@media screen, print {\n    .a, .b {\n        a: 1\n    }\n}',
+    {
+      mixins: {
+        a(rule, selector, query) {
+          return { ['@media ' + query]: { [selector]: { a: '1' } } }
+        }
+      }
+    }
+  )
+})
+
 test('passes single-arg to the nested mixin', async () => {
   await run(
     '@define-mixin a $p { a: $p; } ' +
